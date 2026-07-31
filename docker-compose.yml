@@ -56,6 +56,7 @@ services:
       # "redis" is the name of the redis service above.
       DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/books_db
       REDIS_URL: redis://redis:6379/0
+      RUN_MIGRATIONS: "true"   # tells entrypoint.sh to run alembic upgrade head
     depends_on:
       db:
         condition: service_healthy  # Don't start until postgres healthcheck passes
