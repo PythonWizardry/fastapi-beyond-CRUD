@@ -1,0 +1,88 @@
+
+services:
+
+  # -- 1. DATABASE ---------------------------------------------------------------
+  # Official PostgreSQL image from Docker Hub.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: books_db        # Auto-creates this database on first start
+    volumes:
+      # This volume persists data between restarts.
+      # Without it, ALL data is deleted every time Docker is stopped.
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"                # Expose port 
+    healthcheck:
+      # Docker will repeatedly run this to check if postgres is ready.
+      # Other services wait until this passes before starting.
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # -- 2. REDIS ------------------------------------------------------------------
+  # Official Redis image. Used for JWT blocklist AND as Celery broker/backend.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # -- 3. FASTAPI APP ------------------------------------------------------------
+  # Built from Dockerfile in the current directory.
+  api:
+    build: .
+    command: uvicorn books.__init__:app --host 0.0.0.0 --port 8000 --reload
+
+    volumes:
+      - .:/app
+      # ^ Mounts local code INTO the container.
+      #   This means edits made locally are instantly reflected inside Docker too.
+    ports:
+      - "8000:8000"                # machine port 8000 -> container port 8000
+    env_file:
+      - books/.env                 # Loads mail credentials from .env
+    environment:
+      # These OVERRIDE the DATABASE_URL and REDIS_URL from .env file.
+      # Inside Docker, services talk to each other by SERVICE NAME, not "localhost".
+      # "db" is the name of the postgres service above.
+      # "redis" is the name of the redis service above.
+      DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/books_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy  # Don't start until postgres healthcheck passes
+      redis:
+        condition: service_healthy  # Don't start until redis healthcheck passes
+
+  # -- 4. CELERY WORKER ----------------------------------------------------------
+  # Uses the SAME Docker image as the api service (same Dockerfile).
+  # Just runs a different command: celery instead of uvicorn.
+  worker:
+    build: .
+    command: celery -A books.celery_tasks worker --loglevel=info --pool=solo
+    #         ^ --pool=solo is needed on some systems (especially when testing).
+    volumes:
+      - .:/app
+    env_file:
+      - books/.env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:password@db:5432/books_db
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+# Named volume  Docker manages this storage on machine.
+# Postgres data survives container restarts because it's stored here.
+volumes:
+  postgres_data:

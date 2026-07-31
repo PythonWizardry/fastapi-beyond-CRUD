@@ -1,0 +1,31 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# Testing / analysis
+.pytest_cache/
+.hypothesis/
+.schemathesis/
+htmlcov/
+.coverage
+
+# Git
+.git/
+.gitignore
+
+# Secrets NEVER copy .env into the image
+books/.env
+
+# IDE
+.vscode/
+.idea/
+
+# Docs / misc
+*.md

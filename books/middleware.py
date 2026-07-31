@@ -58,5 +58,8 @@ def register_middleware(app: FastAPI):
 
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+        # allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+        # "*" means allow any host — needed so Docker containers can reach the app.
+        # In production you'd put your real domain here e.g. ["api.myapp.com"]
+        allowed_hosts=["*"]
     )
