@@ -14,7 +14,7 @@ from ..db.redis import add_jti_to_blocklist
 from ..db.models import User
 from ..errors import UserAlreadyExist, UserNotFound, InvalidCredentials, InvalidToken
 from ..mail import mail, create_message
-from ..celery_tasks import send_email
+# from ..celery_tasks import send_email
 
 router = APIRouter(
     prefix="/auth",
@@ -45,19 +45,19 @@ async def create_user_account(user_data: UserCreateModel, bg_tasks: BackgroundTa
 
     # *Same logic, but slow if we have many users registering
     # *Cuse it works without any background task
-    # message = create_message(
-    #     recipients=[email],
-    #     subject="Email Verification",
-    #     body=html_message
-    # )
+    message = create_message(
+        recipients=[email],
+        subject="Email Verification",
+        body=html_message
+    )
 
-    # # await mail.send_message(message)    without bagground tasks
-    # bg_tasks.add_task(mail.send_message,message)
+    # await mail.send_message(message)    without bagground tasks
+    bg_tasks.add_task(mail.send_message,message)
 
-    emails = [email]
-    subject = "Email Verification"
+    # emails = [email]
+    # subject = "Email Verification"
     
-    send_email.delay(emails, subject, html_message)
+    # send_email.delay(emails, subject, html_message)
 
     return {
         "message": "Check your email to verify your account",
@@ -148,7 +148,7 @@ async def revoke_token(
     )
 
 @router.post("/send_mail")
-async def send_mail(emails: EmailModel): 
+async def send_mail(emails: EmailModel, bg_tasks: BackgroundTasks): 
     emails = emails.addresses
 
     html = "<h1 style='color:red'>Welcome to The Paradise of Books</h1>"
@@ -156,14 +156,15 @@ async def send_mail(emails: EmailModel):
     # *the code below works, but witout background tasks, what is not good, 
     # *cause it blocks the main thread until the email is sent
     # * which is slow
-    # message = create_message(
-    #     recipients=emails,
-    #     subject="Welcome",
-    #     body=html
-    # )
+    message = create_message(
+        recipients=emails,
+        subject="Welcome",
+        body=html
+    )
     # await mail.send_message(message)
+    bg_tasks.add_task(mail.send_message,message)
 
-    send_email.delay(emails, "Welcome to The Paradise of Books", html)
+    # send_email.delay(emails, "Welcome to The Paradise of Books", html)
 
     return JSONResponse(
         content={
